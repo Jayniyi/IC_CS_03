@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Phishing Detector — URL & Email</title>
+
+<!-- Tailwind CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+/* circular meter */
+.ring-meter { transition: stroke-dashoffset .6s ease; transform: rotate(-90deg); transform-origin: center; }
+</style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 via-indigo-900 to-violet-900 text-slate-100 min-h-screen flex items-center justify-center p-6">
+
+<div class="max-w-5xl w-full grid grid-cols-1 md:grid-cols-2 gap-6">
+
+  <!-- LEFT: INPUT CARD -->
+  <div class="bg-white/5 backdrop-blur-md rounded-2xl p-6 space-y-4 shadow-lg border border-white/5">
+    <div class="flex items-center justify-between">
+      <h1 class="text-2xl font-semibold">🔒 Phishing Detector</h1>
+      <span class="text-sm text-zinc-300">Interactive & Explainable</span>
+    </div>
+
+    <!-- Tabs -->
+    <div class="flex space-x-2 mt-2">
+      <button id="tab-url" class="tab-btn bg-indigo-500/30 rounded px-3 py-1 font-semibold">URL</button>
+      <button id="tab-email" class="tab-btn bg-white/10 rounded px-3 py-1 font-semibold">Email</button>
+    </div>
+
+    <!-- URL Input -->
+    <form id="urlForm" class="space-y-3 mt-3">
+      <input id="urlInput" type="url" placeholder="https://example.com/login" required
+             class="w-full rounded-lg px-4 py-3 bg-white/5 border border-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+      <div class="flex gap-3">
+        <button type="submit" class="flex-1 bg-indigo-500 hover:bg-indigo-600 rounded-lg py-2 font-semibold">Check URL</button>
+        <button type="button" id="urlClear" class="px-4 py-2 bg-white/5 rounded-lg hover:bg-white/10">Clear</button>
+      </div>
+    </form>
+
+    <!-- Email Input -->
+ <form id="emailForm" class="space-y-3 mt-3 hidden">
+  <input id="emailSender" type="email" placeholder="Sender Email" required
+         class="w-full rounded-lg px-4 py-3 bg-white/5 border border-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+  <input id="emailSubject" type="text" placeholder="Email Subject"
+         class="w-full rounded-lg px-4 py-3 bg-white/5 border border-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+  <textarea id="emailBody" placeholder="Email Body" rows="6"
+            class="w-full rounded-lg px-4 py-3 bg-white/5 border border-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-400"></textarea>
+  <div class="flex gap-3">
+    <button type="submit" class="flex-1 bg-indigo-500 hover:bg-indigo-600 rounded-lg py-2 font-semibold">Check Email</button>
+    <button type="button" id="emailClear" class="px-4 py-2 bg-white/5 rounded-lg hover:bg-white/10">Clear</button>
+  </div>
+</form>
+
+
+    <!-- Summary / Reasons -->
+    <div id="summary" class="hidden mt-4">
+      <div id="resultBadge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium"></div>
+      <p id="shortMsg" class="mt-2 text-zinc-300"></p>
+    </div>
+
+    <div id="explainBox" class="hidden mt-3 bg-white/3 p-3 rounded-lg border border-white/5">
+      <h3 class="text-sm font-semibold">Why flagged</h3>
+      <ul id="reasonsList" class="mt-2 list-disc ml-5 text-sm text-zinc-200"></ul>
+    </div>
+
+    <div id="adviceBox" class="hidden mt-3 bg-white/2 p-3 rounded-lg border border-white/5">
+      <h3 class="text-sm font-semibold">Advice</h3>
+      <ul class="mt-2 text-sm text-zinc-200">
+        <li>Do not enter passwords, OTPs, or personal info.</li>
+        <li>Do not click suspicious links or attachments.</li>
+        <li>Verify sender/domain with official channels.</li>
+      </ul>
+    </div>
+
+    <!-- History -->
+    <div class="mt-4">
+      <h4 class="text-xs text-zinc-300 uppercase tracking-wide">Recent checks</h4>
+      <ul id="history" class="mt-2 max-h-36 overflow-auto text-sm space-y-2 text-zinc-200"></ul>
+    </div>
+  </div>
+
+  <!-- RIGHT: Risk Meter -->
+  <div class="bg-white/5 backdrop-blur-md rounded-2xl p-6 shadow-lg border border-white/5 space-y-4 flex flex-col items-center">
+    <h2 class="text-lg font-semibold">Risk Meter</h2>
+    <svg width="160" height="160" viewBox="0 0 36 36">
+      <defs>
+        <linearGradient id="g1" x1="0%" x2="100%">
+          <stop offset="0%" stop-color="#10b981"/>
+          <stop offset="50%" stop-color="#f59e0b"/>
+          <stop offset="100%" stop-color="#ef4444"/>
+        </linearGradient>
+      </defs>
+      <circle cx="18" cy="18" r="15.9155" fill="none" stroke="#0f1724" stroke-width="3"></circle>
+      <circle id="meter" class="ring-meter" cx="18" cy="18" r="15.9155" fill="none"
+              stroke="url(#g1)" stroke-width="3" stroke-dasharray="100 100" stroke-dashoffset="100" stroke-linecap="round"></circle>
+      <text id="meterText" x="18" y="20.4" text-anchor="middle" font-size="6" fill="#e6eef8" font-weight="600">—%</text>
+    </svg>
+    <div id="riskLabel" class="mt-3 text-sm font-medium text-zinc-200">Awaiting check...</div>
+  </div>
+</div>
+
+<script>
+// --- Tabs ---
+const tabURL = document.getElementById('tab-url');
+const tabEmail = document.getElementById('tab-email');
+const urlForm = document.getElementById('urlForm');
+const emailForm = document.getElementById('emailForm');
+
+tabURL.addEventListener('click', () => {
+    urlForm.classList.remove('hidden');
+    emailForm.classList.add('hidden');
+    tabURL.classList.add('bg-indigo-500/30');
+    tabEmail.classList.remove('bg-indigo-500/30');
+});
+tabEmail.addEventListener('click', () => {
+    emailForm.classList.remove('hidden');
+    urlForm.classList.add('hidden');
+    tabEmail.classList.add('bg-indigo-500/30');
+    tabURL.classList.remove('bg-indigo-500/30');
+});
+
+// --- History ---
+const historyEl = document.getElementById('history');
+const HISTORY_KEY = 'phish_history_v2';
+function pushHistory(item){
+    const h = JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');
+    h.unshift(item);
+    if(h.length>20) h.pop();
+    localStorage.setItem(HISTORY_KEY,JSON.stringify(h));
+    renderHistory();
+}
+function renderHistory(){
+    const h = JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');
+    historyEl.innerHTML = h.map(x=>{
+        const color = x.label.includes('Phishing')?'text-red-400':'text-emerald-400';
+        return `<li class="flex items-center justify-between"><span class="${color}">${x.url||x.email}</span><span class="text-zinc-400 text-xs">${Math.round(x.prob*100)}%</span></li>`;
+    }).join('');
+}
+renderHistory();
+
+// --- Meter & UI ---
+const meter = document.getElementById('meter');
+const meterText = document.getElementById('meterText');
+const riskLabel = document.getElementById('riskLabel');
+const resultBadge = document.getElementById('resultBadge');
+const summary = document.getElementById('summary');
+const explainBox = document.getElementById('explainBox');
+const reasonsList = document.getElementById('reasonsList');
+const adviceBox = document.getElementById('adviceBox');
+
+function showResult(prob,label,reasons){
+    summary.classList.remove('hidden');
+    explainBox.classList.remove('hidden');
+    adviceBox.classList.remove('hidden');
+
+    const percent = Math.round(prob*100);
+    meter.style.strokeDashoffset = `${100 - percent}`;
+    meterText.textContent = `${percent}%`;
+
+    if(label.includes('Phishing')){
+        resultBadge.className='inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium bg-red-600/20 text-red-300';
+        resultBadge.innerHTML='⚠️ Phishing suspected';
+        riskLabel.textContent='High risk — do NOT interact';
+    } else {
+        resultBadge.className='inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium bg-emerald-600/20 text-emerald-300';
+        resultBadge.innerHTML='✅ Looks safe';
+        riskLabel.textContent='Low risk — stay cautious';
+    }
+
+    reasonsList.innerHTML = (reasons||[]).map(r=>`<li>${r}</li>`).join('');
+}
+
+// --- URL Submit ---
+urlForm.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const url = document.getElementById('urlInput').value.trim();
+    if(!url) return;
+    riskLabel.textContent='Checking...';
+    meterText.textContent='…%';
+    try{
+        const resp = await fetch('/predict',{
+            method:'POST',
+            headers:{
+                'Content-Type':'application/json',
+                'X-Requested-With':'XMLHttpRequest'  // mark as AJAX
+            },
+            body:JSON.stringify({url})
+        });
+        const j = await resp.json();
+        showResult(j.probability,j.label,j.reasons);
+        pushHistory({url:j.url,prob:j.probability,label:j.label});
+    }catch(err){console.error(err); riskLabel.textContent='Error checking';}
+});
+
+// --- Email Submit ---
+emailForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const sender = document.getElementById('emailSender').value.trim();
+    const subject = document.getElementById('emailSubject').value.trim();
+    const body = document.getElementById('emailBody').value.trim();
+    if(!body) return;
+    riskLabel.textContent = 'Checking...';
+    meterText.textContent = '…%';
+    try{
+        const resp = await fetch('/predict',{
+            method:'POST',
+            headers:{
+                'Content-Type':'application/json',
+                'X-Requested-With':'XMLHttpRequest'  // mark as AJAX
+            },
+            body: JSON.stringify({
+                email_sender: sender,
+                email_subject: subject,
+                email_body: body
+            })
+        });
+        const j = await resp.json();
+        showResult(j.probability, j.label, j.reasons);
+        pushHistory({email:j.email,prob:j.probability,label:j.label});
+    }catch(err){console.error(err); riskLabel.textContent='Error checking';}
+});
+
+// --- Clear buttons ---
+document.getElementById('urlClear').addEventListener('click',()=>document.getElementById('urlInput').value='');
+document.getElementById('emailClear').addEventListener('click',()=>{
+    document.getElementById('emailSender').value='';
+    document.getElementById('emailSubject').value='';
+    document.getElementById('emailBody').value='';
+});
+
+</script>
+
+<!-- Show a helpful message when JS is disabled -->
+<noscript>
+  <div class="max-w-5xl w-full p-4 bg-yellow-600/20 text-yellow-200 rounded mt-4 text-sm">
+    This app requires JavaScript for the interactive UI. If you submit the form without JavaScript enabled, the server will return raw JSON. Please enable JavaScript for the full experience.
+  </div>
+</noscript>
+
+</body>
+</html>
